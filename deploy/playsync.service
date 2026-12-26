@@ -1,0 +1,23 @@
+[Unit]
+Description=PlaySync room server
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/playsync
+ExecStart=/opt/playsync/venv/bin/python -B /opt/playsync/playsync.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=96M
+CPUQuota=25%
+LimitNOFILE=512
+
+[Install]
+WantedBy=multi-user.target

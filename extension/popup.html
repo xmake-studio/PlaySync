@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="UTF-8">
+<title>PlaySync</title>
+<link href="popup.css" rel="stylesheet">
+<script src="popup.js" type="module"></script>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.7 2.7 0 1 1 4.1 2.3c-1.2.7-1.5 1.1-1.5 2.2M12 17v.1"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9q0 2 2 2"/></symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5v14l12-7z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="seek" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 0 2-5L4 8m0-5v5h5"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3 3 0 0 1 0 6M18 14q4 1 4 6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+</svg>
+
+<header>
+  <img src="48.png" width="32" height="32" alt="">
+  <strong>Play<span>Sync</span></strong>
+  <button id="guide" class="icon" title="Как смотреть вместе" aria-label="Как смотреть вместе"><svg><use href="#help"/></svg></button>
+</header>
+<section id="tips" hidden>
+  <b>Как смотреть вместе</b>
+  <ol>
+    <li>Откройте фильм, запустите его и поставьте на паузу. Проверьте ссылку и создайте комнату.</li>
+    <li>Отправьте другу код. При входе откроется страница фильма. Чтобы смотреть на другом сайте, запустите там ту же версию фильма и снимите галочку под кодом.</li>
+    <li>Управляйте видео на сайте или здесь. Оба могут ставить на паузу и перематывать.</li>
+  </ol>
+  По умолчанию сервер хранит ссылку в памяти комнаты. Её можно не передавать. Вводите коды только от знакомых людей.
+</section>
+<main>
+  <div id="media">
+    <div class="line"><label for="players" id="videoLabel">Видео в этой вкладке</label>
+      <button class="icon" id="scan" title="Повторить поиск видео" aria-label="Повторить поиск видео"><svg><use href="#refresh"/></svg></button>
+    </div>
+    <div class="source">
+      <div class="tile"><svg><use href="#film"/></svg></div>
+      <div class="sourceText">
+        <b id="host">Ищем видео…</b>
+        <small id="meta">Проверяем страницу</small>
+      </div>
+      <select aria-label="Выбрать видео" id="players" hidden></select>
+    </div>
+    <button id="replace" class="link" hidden>Подключить это видео</button>
+    <button id="focus" class="link" hidden>Перейти к фильму <svg><use href="#arrow"/></svg></button>
+  </div>
+  <div role="status" id="notice" hidden></div>
+  <section id="home">
+    <div id="sharing" hidden>
+      <label class="check"><input type="checkbox" id="share" checked>Поделиться ссылкой на фильм</label>
+      <details id="preview"><summary id="domain"></summary><small id="url"></small></details>
+    </div>
+    <button id="create" class="primary" disabled><svg><use href="#plus"/></svg>Создать комнату</button>
+    <div class="divide">или войти по коду</div>
+    <form id="join">
+      <input id="code" type="text" maxlength="16" placeholder="XXXX XXXX XXXX" aria-label="Код комнаты" autocomplete="off" spellcheck="false">
+      <button id="enter" disabled>Войти <svg><use href="#arrow"/></svg></button>
+    </form>
+    <label class="check"><input type="checkbox" id="follow" checked>Открыть страницу друга</label>
+    <p id="error" role="alert" hidden></p>
+  </section>
+  <section id="room" hidden>
+    <div class="controls">
+      <button data-action="back" title="Назад на 10 секунд" aria-label="Назад на 10 секунд"><svg><use href="#seek"/></svg><span>10</span></button>
+      <button data-action="toggle" id="toggle" class="primary" aria-label="Воспроизведение"><svg><use href="#play"/></svg></button>
+      <button data-action="forward" title="Вперёд на 10 секунд" aria-label="Вперёд на 10 секунд"><svg><use href="#seek"/></svg><span>10</span></button>
+    </div>
+    <div class="line"><span id="presence">Подключение…</span><span id="people"><svg><use href="#users"/></svg><span></span></span></div>
+    <button id="invite" title="Скопировать код комнаты">
+      <span><small id="copyLabel">Код комнаты</small><b id="secret"></b></span>
+      <svg><use href="#copy"/></svg>
+    </button>
+    <div class="actions">
+      <button data-action="align" title="Подстроить время этого видео под комнату"><svg><use href="#refresh"/></svg>Синхронизировать</button>
+      <button id="leave">Выйти</button>
+    </div>
+  </section>
+</main>
+<footer><i></i><span id="server">nl.xmake-games.ru</span><span id="latency"></span></footer>
+</body>
+</html>
