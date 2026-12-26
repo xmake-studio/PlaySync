@@ -79,7 +79,7 @@ try {
     backend = await localServer();
     cpSync('extension', ext, {recursive:true});
     const file = join(ext,'worker.js');
-    writeFileSync(file, readFileSync(file,'utf8').replace('wss://nl.xmake-games.ru/playsync/ws',backend.url) +
+    writeFileSync(file, readFileSync(file,'utf8') +
       '\nglobalThis.dropForTest = () => socket.close();');
   }
   execFileSync('ffmpeg', ['-loglevel','error','-f','lavfi','-i','testsrc=size=320x180:rate=15:duration=100',
@@ -97,10 +97,29 @@ try {
   await one.locator('body').screenshot({path:'test-output/home.png'});
   assert.equal(await one.textContent('#url'),normal);
   assert.ok(await one.isChecked('#share'));
+  assert.equal(await one.textContent('#server'),'nl.xmake-games.ru');
+  if (!live) {
+    await one.click('#settings');
+    await one.locator('body').screenshot({path:'test-output/settings.png'});
+    await one.fill('#address', 'https://bad host');
+    assert.ok(await one.isDisabled('#save'));
+    await one.fill('#address', 'sync.example.org:8443');
+    assert.equal(await one.textContent('#destination'), 'wss://sync.example.org:8443/playsync/ws');
+    await one.click('#reset');
+    assert.equal(await one.inputValue('#address'), 'nl.xmake-games.ru');
+    await one.fill('#address', backend.url);
+    await one.click('#save');
+    await one.waitForSelector('#preferences', {state:'hidden'});
+  }
   await one.click('#create');
   await one.waitForSelector('#invite:enabled');
   const code = await one.textContent('#secret');
   const two = await b.open();
+  if (!live) {
+    await two.click('#settings');
+    await two.fill('#address', backend.url);
+    await two.click('#save');
+  }
   await two.uncheck('#follow');
   await two.fill('#code',code);
   await two.click('#enter');
@@ -117,6 +136,12 @@ try {
   await one.selectOption('#capacity', '3');
   await waitFor(async () => (await one.textContent('#people span')) === '2 / 3', 'restore default limit');
   await one.locator('body').screenshot({path:'test-output/room.png'});
+  if (!live) {
+    await one.click('#settings');
+    await one.click('#reset');
+    await one.click('#save');
+    assert.equal(await one.textContent('#server'), new URL(backend.url).origin);
+  }
   await one.close(); await two.close();
   await b.frame.evaluate(() => v.play());
   await waitFor(async () => !(await a.get()).paused,'play with popups closed');
@@ -174,6 +199,7 @@ try {
   await exit.close();
   await b.page.goto('about:blank');
   const invite = await b.open();
+  if (!live) assert.equal(await invite.textContent('#server'), new URL(backend.url).origin);
   await invite.fill('#code', code);
   assert.ok(await invite.isChecked('#follow'));
   const opened = contexts[1].waitForEvent('page', {timeout:8000});

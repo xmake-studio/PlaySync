@@ -5,6 +5,19 @@ import {setTimeout as delay} from 'node:timers/promises';
 import WebSocket from 'ws';
 import {localServer} from './support.js';
 import {shareable} from '../extension/page.js';
+import {endpoint, endpointLabel} from '../extension/endpoint.js';
+
+test('default server, domain names, ports, WebSocket paths and invalid input', () => {
+  assert.equal(endpoint(), 'wss://nl.xmake-games.ru/playsync/ws');
+  assert.equal(endpoint(' Sync.Example.COM:8443 '), 'wss://sync.example.com:8443/playsync/ws');
+  assert.equal(endpoint('https://sync.example.org/'), 'wss://sync.example.org/playsync/ws');
+  assert.equal(endpoint('http://127.0.0.1:18743'), 'ws://127.0.0.1:18743/playsync/ws');
+  for (const host of ['ws://localhost:9000', '[::1]:8080', 'wss://пример.рф/ws', 'sync.example.org']) {
+    assert.equal(endpoint(endpointLabel(endpoint(host))), endpoint(host));
+  }
+  for (const input of ['', 'file:///path', 'bad host', 'a:99999', 'a:0', 'ws://user:pw@server',
+    'https://', 'ftp://invalid', 'a#b', 'a?b', 'server..com']) assert.throws(() => endpoint(input));
+});
 
 test('page link validation', () => {
   const url = 'https://www.example.com/movie?v=123#episode';

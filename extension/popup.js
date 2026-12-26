@@ -1,4 +1,5 @@
 import {shareable} from './page.js';
+import {DEFAULT_HOST, endpoint, endpointLabel} from './endpoint.js';
 
 const $ = selector => document.querySelector(selector);
 const show = (selector, value) => { $(selector).hidden = !value; };
@@ -14,6 +15,56 @@ const clock = seconds => {
 };
 
 let players = [], tabId, pageUrl, room, busy = false, scanning = false, scanError = '', copied;
+let saved = endpoint();
+
+function serverLabel() {
+  const active = room?.endpoint || saved;
+  label('#server', endpointLabel(active));
+  $('#server').title = active;
+}
+function previewServer() {
+  let warning = '', address = '';
+  try {
+    address = endpoint($('#address').value);
+    if (address.startsWith('ws:')) warning = 'Соединение без шифрования. Для интернета используйте wss://';
+  } catch (e) { warning = e.message; }
+  label('#destination', address);
+  label('#warning', warning);
+  show('#warning', warning);
+  $('#save').disabled = !address;
+  return address;
+}
+function preferences(open) {
+  show('#preferences', open);
+  show('main', !open);
+  show('#guide', !open);
+  show('#tips', false);
+  show('#nextRoom', room);
+  icon('#settings', open ? 'close' : 'gear');
+  $('#settings').ariaExpanded = String(open);
+  $('#settings').title = $('#settings').ariaLabel = open ? 'Закрыть настройки' : 'Настройки сервера';
+  if (open) {
+    $('#address').value = endpointLabel(saved);
+    previewServer();
+  }
+}
+$('#settings').onclick = () => preferences($('#preferences').hidden);
+$('#address').oninput = previewServer;
+$('#reset').onclick = () => {
+  $('#address').value = DEFAULT_HOST;
+  previewServer();
+};
+$('#preferences').onsubmit = async e => {
+  e.preventDefault();
+  const address = previewServer();
+  if (!address) return;
+  if (address === endpoint()) await chrome.storage.local.remove('endpoint');
+  else await chrome.storage.local.set({endpoint: address});
+  saved = address;
+  serverLabel();
+  preferences(false);
+  message('');
+};
 async function ask(type, data = {}) {
   const response = await chrome.runtime.sendMessage({type, ...data});
   if (response?.failure) throw Error(response.failure);
@@ -79,6 +130,7 @@ async function scan() {
 async function render(result) {
   const previous = room;
   room = result.room;
+  serverLabel();
   show('#home', !room);
   show('#room', room);
   document.body.classList.toggle('connected', !!room?.online);
@@ -163,6 +215,7 @@ $('#leave').onclick = () => action('leave');
 $('#focus').onclick = async () => { await action('focus'); window.close(); };
 
 async function init() {
+  saved = endpoint((await chrome.storage.local.get('endpoint')).endpoint);
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
   tabId = tab.id;
   pageUrl = shareable(tab.url);

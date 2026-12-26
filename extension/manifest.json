@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "116",
   "name": "PlaySync",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Смотрите фильмы вместе в комнатах до 10 человек. PlaySync синхронизирует паузу, перемотку и скорость.",
   "permissions": ["scripting", "storage", "alarms"],
   "host_permissions": ["http://*/*", "https://*/*"],

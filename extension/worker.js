@@ -1,6 +1,6 @@
 import {shareable} from './page.js';
+import {endpoint} from './endpoint.js';
 
-const ENDPOINT = 'wss://nl.xmake-games.ru/playsync/ws';
 const now = () => performance.timeOrigin + performance.now();
 const errors = {
   4000: 'Сервер отклонил запрос. Обновите расширение.',
@@ -124,7 +124,7 @@ function connect() {
   const s = session;
   if (!s || socket) return;
   clearTimeout(retry);
-  const ws = socket = new WebSocket(ENDPOINT);
+  const ws = socket = new WebSocket(s.endpoint);
   let hello, received = now();
   const timeout = setTimeout(() => ws.close(), 10000);
   ws.onopen = async () => {
@@ -151,7 +151,7 @@ function connect() {
       latency = received - hello;
       s.code = msg.code;
       s.owner = msg.owner;
-      if (s.owner) chrome.storage.session.set({hostRoom: {code: s.code, client: s.client}});
+      if (s.owner) chrome.storage.session.set({hostRoom: {code: s.code, client: s.client, endpoint: s.endpoint}});
       s.joined = true;
       delete s.initial;
       delete s.share;
@@ -197,11 +197,11 @@ function connect() {
   };
 }
 
-async function bind(player, prev = null, code = '', share = '', client = crypto.randomUUID()) {
+async function bind(player, prev = null, start = {}) {
   if (!player?.ready) throw Error('Сначала запустите фильм на сайте.');
   const {tabId, documentId, main, id} = player;
   const s = {tabId, documentId, main, id, duration: player.duration, token: crypto.randomUUID(),
-    client: prev?.client || client, code: prev?.code || code};
+    client: prev?.client || start.client, code: prev?.code || start.code};
   const initial = await tell(s, 'bind', {id}).catch(() => null);
   if (!initial) throw Error('Плеер изменился. Повторите поиск.');
   if ((session || null) !== prev) {
@@ -217,7 +217,7 @@ async function bind(player, prev = null, code = '', share = '', client = crypto.
     apply(true);
     badge();
   } else {
-    session = {...s, initial, share};
+    session = {...s, initial, share: start.share, endpoint: start.endpoint};
     error = '';
     connect();
     badge();
@@ -234,7 +234,7 @@ async function status() {
   blocked = !!player?.blocked;
   badge();
   return {room: {code: s.joined ? s.code : '', tabId: s.tabId, online, count, player,
-    capacity: s.capacity, owner: s.owner, capacityRejected: s.capacityRejected,
+    capacity: s.capacity, owner: s.owner, capacityRejected: s.capacityRejected, endpoint: s.endpoint,
     waiting: s.waiting, latency: Math.round(latency)}};
 }
 
@@ -264,10 +264,13 @@ async function handle(msg, sender) {
     catch { throw Error('Откройте страницу фильма и разрешите PlaySync доступ к сайту.'); }
   }
   if (msg.type === 'start' && !session) {
+    // Pin the room and creator identity to the original server, including on reconnect.
+    const address = endpoint((await chrome.storage.local.get('endpoint')).endpoint);
     const {hostRoom} = await chrome.storage.session.get('hostRoom');
-    const client = msg.code && hostRoom?.code === msg.code ? hostRoom.client : crypto.randomUUID();
+    const returning = msg.code && hostRoom?.endpoint === address && hostRoom.code === msg.code;
+    const client = returning ? hostRoom.client : crypto.randomUUID();
     if (msg.code && msg.follow) {
-      session = {client, tabId: msg.tabId, code: msg.code, follow: true, waiting: true};
+      session = {client, endpoint: address, tabId: msg.tabId, code: msg.code, follow: true, waiting: true};
       error = '';
       connect();
       badge();
@@ -276,7 +279,7 @@ async function handle(msg, sender) {
           (await chrome.tabs.get(msg.player.tabId)).url !== msg.share)) {
         throw Error('Адрес изменился. Откройте расширение заново.');
       }
-      await bind(msg.player, null, msg.code, msg.share, client);
+      await bind(msg.player, null, {code: msg.code, share: msg.share, client, endpoint: address});
     }
   }
   if (msg.type === 'select' && session) await bind(msg.player, session);

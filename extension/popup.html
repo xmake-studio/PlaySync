@@ -6,6 +6,8 @@
 <script src="popup.js" type="module"></script>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="m10 2-.7 2.4-2 .9-2.2-1.1-2.5 4.3 2 1.6v3.8l-2 1.6 2.5 4.3 2.2-1.1 2 .9.7 2.4h4l.7-2.4 2-.9 2.2 1.1 2.5-4.3-2-1.6v-3.8l2-1.6-2.5-4.3-2.2 1.1-2-.9L14 2z"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
   <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.7 2.7 0 1 1 4.1 2.3c-1.2.7-1.5 1.1-1.5 2.2M12 17v.1"/></symbol>
   <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
   <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol>
@@ -22,8 +24,23 @@
 <header>
   <img src="48.png" width="32" height="32" alt="">
   <strong>Play<span>Sync</span></strong>
+  <button id="settings" class="icon" title="Настройки сервера" aria-label="Настройки сервера" aria-expanded="false" aria-controls="preferences"><svg><use href="#gear"/></svg></button>
   <button id="guide" class="icon" title="Как смотреть вместе" aria-label="Как смотреть вместе"><svg><use href="#help"/></svg></button>
 </header>
+<form id="preferences" hidden>
+  <h1>Сервер синхронизации</h1>
+  <p>У всех участников комнаты должен быть указан один и тот же сервер PlaySync.</p>
+  <label for="address">Домен или адрес WebSocket</label>
+  <input id="address" type="text" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="sync.example.org" aria-describedby="destination">
+  <small id="destination"></small>
+  <p id="warning" role="alert" hidden></p>
+  <p class="hint">Используйте доверенный сервер. Он получит время воспроизведения и, если вы поделитесь ссылкой, адрес фильма.</p>
+  <p id="nextRoom" hidden>Изменения вступят в силу при следующем входе или создании комнаты.</p>
+  <div class="actions">
+    <button id="reset" type="button" class="link">По умолчанию</button>
+    <button id="save" class="primary">Сохранить</button>
+  </div>
+</form>
 <section id="tips" hidden>
   <b>Как смотреть вместе</b>
   <ol>
@@ -86,6 +103,6 @@
     </div>
   </section>
 </main>
-<footer><i></i><span id="server">nl.xmake-games.ru</span><span id="latency"></span></footer>
+<footer><i></i><span id="server"></span><span id="latency"></span></footer>
 </body>
 </html>

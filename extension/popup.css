@@ -8,7 +8,20 @@ header,.line,footer,.source,.controls,.actions,form,#people{display:flex;align-i
 header{padding:19px 20px 15px;gap:8px}
 header strong{font-size:22px;letter-spacing:-1px;line-height:1}
 strong span{color:var(--mint)}
-header button,#latency{margin-left:auto}
+#settings,#latency{margin-left:auto}
+#settings svg{width:21px;height:21px}
+#server{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#latency,footer i{flex:none}
+#preferences{display:block;padding:4px 22px 22px}
+#preferences h1{font-size:19px;margin:0 0 5px}
+#preferences p{margin:0 0 18px;font-size:13px;color:#b9bfd2}
+#preferences label{font-size:13px;color:#cfd3e3}
+#address{width:100%;margin:7px 0;font:15px "Segoe UI",sans-serif;text-transform:none;letter-spacing:0}
+#destination{overflow-wrap:anywhere;white-space:normal;color:var(--mint);min-height:18px}
+#preferences .hint{border-radius:12px;padding:12px 14px;background:#23263a;margin:16px 0;color:#c8cce1}
+#preferences #warning{color:#ffcb88;margin:4px 0}
+#preferences #reset{margin:0}
+#preferences #save{padding:0 24px;height:42px;font-size:14px}
 main{padding:0 22px 21px}
 .line{justify-content:space-between;color:var(--muted);font-size:13px;font-weight:500;min-height:28px;margin-bottom:6px}
 button,select,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--surface);height:44px;min-width:0}
