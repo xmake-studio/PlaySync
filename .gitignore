@@ -3,4 +3,5 @@ node_modules/
 __pycache__/
 *.log
 dist/
+/PlaySync.zip
 test-output/

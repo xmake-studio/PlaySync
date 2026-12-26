@@ -5,7 +5,7 @@ const now = () => performance.timeOrigin + performance.now();
 const errors = {
   4000: 'Сервер отклонил запрос. Обновите расширение.',
   4001: 'Комната не найдена. Проверьте код или создайте новую.',
-  4002: 'Оба места в комнате уже заняты.',
+  4002: 'Все места заняты. Попросите создателя комнаты увеличить лимит.',
   4003: 'Сервер занят. Попробуйте чуть позже.',
   4004: 'Это подключение заменено другим.',
   4005: 'Слишком много команд. Подключитесь ещё раз.'
@@ -150,6 +150,8 @@ function connect() {
       attempts = 0;
       latency = received - hello;
       s.code = msg.code;
+      s.owner = msg.owner;
+      if (s.owner) chrome.storage.session.set({hostRoom: {code: s.code, client: s.client}});
       s.joined = true;
       delete s.initial;
       delete s.share;
@@ -173,6 +175,9 @@ function connect() {
       latency = latency * 0.7 + (received - msg.sent) * 0.3;
     }
     count = msg.count;
+    s.capacity = msg.capacity ?? 2; // The original two-seat server omits this field.
+    s.capacityRejected = msg.type === 'capacityRejected';
+    if (msg.type === 'capacity' || s.capacityRejected) return;
     lastState = {position: msg.position, playing: msg.playing, rate: msg.rate,
       at: received - Math.min(2000, latency / 2)};
     if (!msg.playing) blocked = false;
@@ -192,11 +197,11 @@ function connect() {
   };
 }
 
-async function bind(player, prev = null, code = '', share = '') {
+async function bind(player, prev = null, code = '', share = '', client = crypto.randomUUID()) {
   if (!player?.ready) throw Error('Сначала запустите фильм на сайте.');
   const {tabId, documentId, main, id} = player;
   const s = {tabId, documentId, main, id, duration: player.duration, token: crypto.randomUUID(),
-    client: prev?.client || crypto.randomUUID(), code: prev?.code || code};
+    client: prev?.client || client, code: prev?.code || code};
   const initial = await tell(s, 'bind', {id}).catch(() => null);
   if (!initial) throw Error('Плеер изменился. Повторите поиск.');
   if ((session || null) !== prev) {
@@ -229,6 +234,7 @@ async function status() {
   blocked = !!player?.blocked;
   badge();
   return {room: {code: s.joined ? s.code : '', tabId: s.tabId, online, count, player,
+    capacity: s.capacity, owner: s.owner, capacityRejected: s.capacityRejected,
     waiting: s.waiting, latency: Math.round(latency)}};
 }
 
@@ -258,8 +264,10 @@ async function handle(msg, sender) {
     catch { throw Error('Откройте страницу фильма и разрешите PlaySync доступ к сайту.'); }
   }
   if (msg.type === 'start' && !session) {
+    const {hostRoom} = await chrome.storage.session.get('hostRoom');
+    const client = msg.code && hostRoom?.code === msg.code ? hostRoom.client : crypto.randomUUID();
     if (msg.code && msg.follow) {
-      session = {client: crypto.randomUUID(), tabId: msg.tabId, code: msg.code, follow: true, waiting: true};
+      session = {client, tabId: msg.tabId, code: msg.code, follow: true, waiting: true};
       error = '';
       connect();
       badge();
@@ -268,10 +276,13 @@ async function handle(msg, sender) {
           (await chrome.tabs.get(msg.player.tabId)).url !== msg.share)) {
         throw Error('Адрес изменился. Откройте расширение заново.');
       }
-      await bind(msg.player, null, msg.code, msg.share);
+      await bind(msg.player, null, msg.code, msg.share, client);
     }
   }
   if (msg.type === 'select' && session) await bind(msg.player, session);
+  if (msg.type === 'capacity' && session?.owner && online && socket?.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({type: 'capacity', capacity: msg.capacity}));
+  }
   if (msg.type === 'leave') disconnect();
   if (msg.type === 'focus' && session) {
     const tab = await chrome.tabs.update(session.tabId, {active: true});

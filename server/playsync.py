@@ -1,4 +1,4 @@
-"""Two-seat, in-memory playback rooms. TLS terminates at the reverse proxy."""
+"""In-memory playback rooms. TLS terminates at the reverse proxy."""
 import asyncio
 import json
 import math
@@ -49,6 +49,8 @@ def invitation(message):
 class Room:
     state: dict
     link: dict
+    owner: str
+    capacity: int = 3
     at: float = field(default_factory=time.monotonic)
     clients: dict = field(default_factory=dict)
     empty_since: float | None = None
@@ -58,7 +60,7 @@ class Room:
         if self.state["playing"]:
             position += (time.monotonic() - self.at) * self.state["rate"]
         return json.dumps({**self.state, "position": position, "type": kind,
-                           "count": len(self.clients), **extra})
+                           "count": len(self.clients), "capacity": self.capacity, **extra})
 
     def announce(self):
         broadcast(self.clients.values(), self.snapshot("state"))
@@ -92,14 +94,14 @@ async def connection(ws):
             code = "".join(secrets.choice(ALPHABET) for _ in range(12))
             while code in rooms:
                 code = "".join(secrets.choice(ALPHABET) for _ in range(12))
-            room = rooms[code] = Room(playback(hello), invitation(hello))
+            room = rooms[code] = Room(playback(hello), invitation(hello), client)
         elif hello["type"] == "join":
             code = hello["code"]
             room = rooms.get(code)
             if room is None:
                 await ws.close(4001, "missing")
                 return
-            if client not in room.clients and len(room.clients) >= 2:
+            if client not in room.clients and len(room.clients) >= room.capacity:
                 await ws.close(4002, "full")
                 return
         else:
@@ -111,7 +113,7 @@ async def connection(ws):
         if old:
             asyncio.create_task(old.close(4004, "replaced"))
         link = room.link if hello.get("follow") is True and hello["type"] == "join" else {}
-        await ws.send(room.snapshot("welcome", code=code, **link))
+        await ws.send(room.snapshot("welcome", code=code, owner=client == room.owner, **link))
         room.announce()
         credit, last = 40, time.monotonic()
         async for raw in ws:
@@ -128,6 +130,13 @@ async def connection(ws):
                 room.state = playback(msg)
                 room.at = now
                 room.announce()
+            elif msg["type"] == "capacity":
+                value = msg.get("capacity")
+                if client != room.owner or type(value) is not int or not max(2, len(room.clients)) <= value <= 10:
+                    await ws.send(room.snapshot("capacityRejected"))
+                else:
+                    room.capacity = value
+                    broadcast(room.clients.values(), room.snapshot("capacity"))
             elif msg["type"] == "ping":
                 await ws.send(room.snapshot("pong", sent=number(msg["sent"], 0, 1e14)))
             else:

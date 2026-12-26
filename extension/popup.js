@@ -86,8 +86,16 @@ async function render(result) {
   if (room) {
     const {online, code, count, player: v} = room;
     label('#presence', !online ? (code ? 'Восстанавливаем связь…' : 'Подключение…') :
-      count === 2 ? 'Смотрите вместе' : 'Ждём второго зрителя');
-    label('#people span', online ? count + ' / 2' : '—');
+      count >= 2 ? 'Смотрите вместе' : 'Ждём зрителей');
+    label('#people span', online ? count + ' / ' + room.capacity : '—');
+    show('#limits', room.owner);
+    show('#limitError', room.capacityRejected);
+    if (room.owner) {
+      const select = $('#capacity');
+      select.disabled = !online;
+      for (const option of select.options) option.disabled = Number(option.value) < count;
+      if (select.value !== String(room.capacity)) select.value = String(room.capacity);
+    }
     label('#secret', group(code) || '…');
     $('#invite').disabled = !code;
     icon('#toggle', v?.playing ? 'pause' : 'play');
@@ -114,6 +122,9 @@ async function action(type, data) {
   }
 }
 $('#guide').onclick = () => show('#tips', $('#tips').hidden);
+for (let n = 2; n <= 10; n++) $('#capacity').add(new Option(String(n), String(n)));
+$('#capacity').onchange = () => ask('capacity', {capacity: Number($('#capacity').value)})
+  .catch(() => show('#limitError', true));
 $('#scan').onclick = scan;
 $('#replace').onclick = () => action('select', {player: player()});
 $('#players').onchange = () => room ? action('select', {player: player()}) : media();

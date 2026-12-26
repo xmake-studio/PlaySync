@@ -60,11 +60,61 @@ async function setup(t) {
   };
 }
 
-test('two seats, late join, bidirectional timeline and reconnect', {timeout: 10000}, async t => {
+test('only the creator can resize a room, with no eviction or timeline change', {timeout:10000}, async t => {
+  const connect = await setup(t);
+  const host = await connect(create);
+  const {code, capacity, owner} = await host.welcome;
+  assert.equal(capacity, 3);
+  assert.equal(owner, true);
+  const join = {type:'join', code};
+  const guest = await connect(join);
+  assert.equal((await guest.welcome).owner, false);
+  const third = await connect(join);
+  assert.equal((await third.welcome).count, 3);
+  assert.equal(await (await connect(join)).close, 4002);
+
+  async function resize(sender, value, accepted) {
+    const reply = sender.read(accepted ? 'capacity' : 'capacityRejected');
+    sender.send({type:'capacity', capacity:value});
+    const state = await reply;
+    assert.equal(state.position, 42);
+    return state.capacity;
+  }
+  assert.equal(await resize(guest, 4, false), 3);
+  for (const invalid of [1, 2, 11, 3.5, '4', null, true]) {
+    assert.equal(await resize(host, invalid, false), 3);
+  }
+  const update = guest.read('capacity');
+  assert.equal(await resize(host, 10, true), 10);
+  assert.equal((await update).capacity, 10);
+  for (let count = 4; count <= 10; count++) {
+    const next = await (await connect(join)).welcome;
+    assert.equal(next.count, count);
+    assert.equal(next.capacity, 10);
+  }
+  assert.equal(await (await connect(join)).close, 4002);
+  const resumed = await connect(join, host.client);
+  assert.equal((await resumed.welcome).owner, true);
+  assert.equal((await resumed.welcome).capacity, 10);
+  assert.equal(await host.close, 4004);
+  assert.equal(await resize(resumed, 9, false), 10);
+  const left = resumed.read('state');
+  third.ws.close();
+  assert.equal((await left).count, 9);
+  assert.equal(await resize(resumed, 9, true), 9);
+  const changed = resumed.read('state');
+  guest.send({type:'set', position:18, playing:false, rate:1});
+  assert.equal((await changed).position, 18);
+});
+
+test('two-seat limit, late join, bidirectional timeline and reconnect', {timeout: 10000}, async t => {
   const connect = await setup(t);
   const a = await connect(create);
   const {code, count} = await a.welcome;
   assert.equal(count, 1);
+  const resized = a.read('capacity');
+  a.send({type:'capacity', capacity:2});
+  assert.equal((await resized).capacity, 2);
   assert.match(code, /^[A-HJ-NP-Z2-9]{12}$/);
   const join = {type: 'join', code};
   const b = await connect(join);

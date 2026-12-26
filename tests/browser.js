@@ -106,6 +106,16 @@ try {
   await two.click('#enter');
   await waitFor(async () => Math.abs((await b.get()).pos-15)<0.1,'late join in cross-origin closed shadow root');
   await one.waitForSelector('text=Смотрите вместе');
+  await two.waitForSelector('text=Смотрите вместе');
+  assert.equal(await one.inputValue('#capacity'), '3');
+  assert.equal(await one.locator('#capacity option').count(), 9);
+  assert.ok(await two.isHidden('#limits'));
+  await one.selectOption('#capacity', '10');
+  await waitFor(async () => (await two.textContent('#people span')) === '2 / 10', 'guest sees updated capacity');
+  await one.selectOption('#capacity', '2');
+  await waitFor(async () => (await two.textContent('#people span')) === '2 / 2', 'shrink to current occupancy');
+  await one.selectOption('#capacity', '3');
+  await waitFor(async () => (await one.textContent('#people span')) === '2 / 3', 'restore default limit');
   await one.locator('body').screenshot({path:'test-output/room.png'});
   await one.close(); await two.close();
   await b.frame.evaluate(() => v.play());
